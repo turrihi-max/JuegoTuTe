@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Math RPG - Tute y Terolero</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+    
+    body {
+      margin: 0; padding: 0;
+      background-color: #111; color: white;
+      font-family: 'Press Start 2P', monospace;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      height: 100vh; height: 100dvh; overflow: hidden;
+      touch-action: none; /* Previene scroll nativo */
+      overscroll-behavior: none;
+    }
+
+    * { -webkit-tap-highlight-color: transparent; }
+
+    #game-wrapper {
+      position: absolute;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    #game-container {
+      position: absolute;
+      width: 800px;
+      height: 600px;
+      left: 50%;
+      top: 50%;
+      margin-left: -400px;
+      margin-top: -300px;
+      box-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+      border: 4px solid #fff;
+      background: #000;
+      overflow: hidden;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      transform-origin: center center;
+    }
+
+    canvas { display: block; width: 100%; flex-grow: 1; min-height: 0; }
+
+    /* OVERLAYS */
+    .overlay {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.85);
+      display: flex; flex-direction: column; justify-content: center;
+      align-items: center; text-align: center;
+      display: none; z-index: 10;
+    }
+    
+    h1, h2, h3 { color: #f1c40f; text-shadow: 2px 2px #000; margin: 10px 0; }
+    
+    /* HUD */
+    #hud {
+      width: 100%;
+      padding: 10px 20px; box-sizing: border-box;
+      display: flex; justify-content: space-between;
+      align-items: center; pointer-events: none;
+      z-index: 5; text-shadow: 1px 1px 0 #000; font-size: 11px;
+      background: rgba(0,0,0,0.7);
+      border-bottom: 4px solid #333;
+      flex-shrink: 0;
+    }
+    .hud-stat { display: flex; flex-direction: column; gap: 5px; }
+    .hud-stat-row { display: flex; align-items: center; gap: 8px;}
+    .hud-bar-container {
+      width: 150px; height: 12px; background: #555; border: 2px solid #fff;
+    }
+    .hud-bar { height: 100%; background: #e74c3c; width: 100%; transition: width 0.2s; }
+    
+    #hud-powers { display: flex; gap: 15px; }
+    .power-badge { 
+      background: #333; border: 2px solid #777; padding: 5px 8px; border-radius: 5px; 
+    }
+
+    .btn {
+      background: #e74c3c; border: 4px solid #c0392b; color: white;
+      padding: 15px 20px; font-family: inherit; font-size: 14px;
+      margin: 10px; cursor: pointer; border-radius: 5px;
+      transition: transform 0.1s;
+      touch-action: manipulation;
+    }
+    .btn:hover { transform: scale(1.05); background: #f39c12; border-color: #d35400; }
+    .btn:active { transform: scale(0.95); }
+
+    .char-select { display: flex; gap: 20px; margin-top: 20px; }
+    .char-card {
+      border: 4px solid #555; padding: 20px; border-radius: 10px; cursor: pointer;
+      background: #222; width: 250px; position:relative; overflow:hidden;
+      touch-action: manipulation;
+    }
+    .char-card:hover { border-color: #f1c40f; background: #333; }
+    .char-canvas-preview { width:100px; height:100px; display:inline-block; }
+
+    /* Battle UI */
+    #battle-ui {
+      width: 90%; height: 40%;
+      background: #222; border: 4px solid #fff;
+      position: absolute; bottom: 20px; left: 5%;
+      border-radius: 10px; display: flex; flex-direction: column;
+      padding: 15px; box-sizing: border-box;
+    }
+    #battle-log { flex: 1; font-size: 14px; line-height: 1.5; margin-bottom: 10px; overflow-y: auto; text-align: left; }
+    .battle-options { display: flex; gap: 10px; }
+    .battle-btn { flex: 1; padding: 15px; font-family: inherit; font-size: 14px; cursor: pointer; background: #3498db; color:white; border: 2px solid #2980b9;}
+    .battle-btn:hover { background: #2980b9; }
+    .battle-btn:disabled { background: #555; cursor: not-allowed; border-color:#333; color:#888;}
+    
+    /* Math Screen inside battle */
+    #math-pane { display: none; width: 100%; height: 100%; flex-direction: column; justify-content: center; align-items: center; }
+    .math-question { font-size: 26px; margin: 10px 0; color: #f1c40f; text-align: center; }
+    .math-options { display: flex; gap: 15px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
+    
+    /* Center area for sprites */
+    #battle-arena {
+      position: absolute; top: 12%; left: 0; width: 100%; height: 45%;
+      display: flex; justify-content: space-around; align-items: center;
+    }
+    canvas.battle-sprite { width: 150px; height: 150px; }
+
+    @keyframes shake {
+      0% { transform: translate(1px, 1px) rotate(0deg); }
+      10% { transform: translate(-1px, -2px) rotate(-1deg); }
+      20% { transform: translate(-3px, 0px) rotate(1deg); }
+      30% { transform: translate(3px, 2px) rotate(0deg); }
+      40% { transform: translate(1px, -1px) rotate(1deg); }
+      50% { transform: translate(-1px, 2px) rotate(-1deg); }
+      60% { transform: translate(-3px, 1px) rotate(0deg); }
+      70% { transform: translate(3px, 1px) rotate(-1deg); }
+      80% { transform: translate(-1px, -1px) rotate(1deg); }
+      90% { transform: translate(1px, 2px) rotate(0deg); }
+      100% { transform: translate(0px, 0px) rotate(0deg); }
+    }
+
+    /* MOBILE D-PAD */
+    #dpad {
+      position: absolute; bottom: 30px; right: 30px;
+      width: 150px; height: 150px;
+      display: none; z-index: 15;
+    }
+    .dpad-btn {
+      position: absolute; width: 33%; height: 33%;
+      background: rgba(255, 255, 255, 0.2); border: 2px solid rgba(255,255,255,0.5);
+      color: white; font-size: 24px; border-radius: 50%;
+      display: flex; justify-content: center; align-items: center;
+      user-select: none; touch-action: none;
+    }
+    .dpad-btn:active { background: rgba(255,255,255,0.6); }
+    #dpad-up { top: 0; left: 33%; }
+    #dpad-down { bottom: 0; left: 33%; }
+    #dpad-left { top: 33%; left: 0; }
+    #dpad-right { top: 33%; right: 0; }
+
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <div id="game-container">
+      <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+    <!-- ON-SCREEN D-PAD FOR MOBILE -->
+    <div id="dpad">
+      <div id="dpad-up" class="dpad-btn" onpointerdown="handleMapInput('ArrowUp'); event.preventDefault()" oncontextmenu="return false;">⬆️</div>
+      <div id="dpad-left" class="dpad-btn" onpointerdown="handleMapInput('ArrowLeft'); event.preventDefault()" oncontextmenu="return false;">⬅️</div>
+      <div id="dpad-right" class="dpad-btn" onpointerdown="handleMapInput('ArrowRight'); event.preventDefault()" oncontextmenu="return false;">➡️</div>
+      <div id="dpad-down" class="dpad-btn" onpointerdown="handleMapInput('ArrowDown'); event.preventDefault()" oncontextmenu="return false;">⬇️</div>
+    </div>
+    
+    <!-- HUD ALWAYS VISIBLE -->
+    <div id="hud">
+      <div class="hud-stat">
+        <div class="hud-stat-row">
+          <span>VIDAS:</span>
+          <span id="hud-vidas-txt" style="font-size: 14px; color: #e74c3c; margin-left: 10px;">❤️❤️❤️</span>
+        </div>
+      </div>
+      <div class="hud-stat" style="text-align: center;">
+        <span id="hud-loc-name" style="color:#f1c40f; font-size: 14px;">Carmen de Areco</span>
+        <span id="hud-level" style="color:#bdc3c7; font-size:10px;">Nivel 1</span>
+      </div>
+      <div id="hud-powers">
+        <div class="power-badge" title="Mental">🧠 <span id="hud-pow-men">1</span></div>
+        <div class="power-badge" title="Físico">⚔️ <span id="hud-pow-phy">1</span></div>
+        <div class="power-badge" title="Emocional">🛡️ <span id="hud-pow-emo">1</span></div>
+      </div>
+    </div>
+
+    <!-- START SCREEN -->
+    <div id="start-screen" class="overlay" style="display:flex;">
+      <h1>Math RPG Adventure</h1>
+      <p style="font-size:10px; max-width:600px; line-height:1.6; margin-bottom: 20px;">
+        Viaja por Argentina resolviendo matemáticas.<br>1 Respuesta Correcta = Victoria.<br>1 Error = -1 Vida. (3 vidas)
+      </p>
+      <div class="char-select">
+        <div class="char-card" onclick="startGame('tute')">
+          <h2 style="color:#e67e22;">Tute</h2>
+          <canvas id="cvs-tute-preview" width="100" height="100" class="char-canvas-preview"></canvas>
+          <p style="font-size: 10px; color: #ccc;">Cuis matemático.<br><br>Empieza con +1<br>Poder Mental.</p>
+        </div>
+        <div class="char-card" onclick="startGame('terolero')">
+          <h2 style="color:#2ecc71;">Terolero</h2>
+          <canvas id="cvs-tero-preview" width="100" height="100" class="char-canvas-preview"></canvas>
+          <p style="font-size: 10px; color: #ccc;">Tero gruñón.<br><br>Empieza con +1<br>Poder Físico.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- BATTLE OVERLAY -->
+    <div id="battle-screen" class="overlay" style="background: rgba(0,0,0,0.95); z-index: 20;">
+      
+      <div id="battle-arena">
+        <!-- Player Area -->
+        <div style="text-align:center;">
+          <h3 id="battle-pname" style="color:#2ecc71;">Tute</h3>
+          <canvas id="cvs-battle-player" class="battle-sprite" width="150" height="150"></canvas>
+        </div>
+        
+        <div style="font-size: 30px; color: #e74c3c;">VS</div>
+
+        <!-- Enemy Area -->
+        <div style="text-align:center;">
+          <h3 id="battle-ename" style="color:#e74c3c;">Enemigo</h3>
+          <div id="boss-hp-container" style="display:none; color:#e74c3c; font-size:12px; margin-bottom: 5px;">
+            Resistencia: <span id="boss-hp-txt">3/3</span>
+          </div>
+          <canvas id="cvs-battle-enemy" class="battle-sprite" width="150" height="150"></canvas>
+        </div>
+      </div>
+      
+      <div id="battle-ui">
+        <!-- Standard Actions -->
+        <div id="battle-main-pane" style="display:flex; flex-direction:column; height:100%;">
+          <div id="battle-log">¡Un enemigo salvaje bloquea el camino!</div>
+          <div class="battle-options" id="battle-actions">
+            <button class="battle-btn" style="background:#e74c3c;" onclick="startBattleMath()">Atacar (Math⚡)</button>
+          </div>
+        </div>
+
+        <!-- Math Pane -->
+        <div id="math-pane">
+          <h3 style="margin:0; font-size:16px;">Resuelve la operación:</h3>
+          <div id="math-question" class="math-question">5 + 3 = ?</div>
+          <div id="math-options" class="math-options">
+            <!-- options appended here -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SHRINE / LEVEL REWARD -->
+    <div id="shrine-screen" class="overlay">
+      <div style="background:#2c3e50; padding:30px; border:4px solid #fff; border-radius:10px;">
+        <h2 style="color:#f1c40f;" id="shrine-title">¡Santuario Brillante!</h2>
+        <div id="shrine-math-pane">
+          <p>Demuestra tu sabiduría para desbloquear el poder:</p>
+          <div id="shrine-q" class="math-question" style="font-size:40px;">10 - 2 = ?</div>
+          <div id="shrine-opts" class="math-options" style="margin-top:20px;"></div>
+        </div>
+        <div id="shrine-reward-pane" style="display:none;">
+          <p style="color:#2ecc71;">¡Correcto! Recuperas todas tus Vidas.</p>
+          <p>Elige un poder para subir de nivel:</p>
+          <div style="display:flex; gap:10px; margin-top:20px;">
+             <button class="btn" style="background:#3498db;" onclick="upgradePower('mental')">🧠 Mental</button>
+             <button class="btn" style="background:#e67e22;" onclick="upgradePower('physical')">⚔️ Físico</button>
+             <button class="btn" style="background:#9b59b6;" onclick="upgradePower('emotional')">🛡️ Emocional</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME OVER -->
+    <div id="gameover-screen" class="overlay" style="z-index: 100;">
+      <h1 style="color:#e74c3c;" id="end-title">GAME OVER</h1>
+      <p id="gameover-desc" style="line-height:1.6; max-width:500px;"></p>
+      <button class="btn" onclick="location.reload()">Reintentar</button>
+    </div>
+
+  </div>
+  </div>
+
+  <script>
+    function resizeGame() {
+      const container = document.getElementById('game-container');
+      if (!container) return;
+      const ww = window.innerWidth;
+      const wh = window.innerHeight;
+      
+      const isPortrait = wh > ww;
+      
+      if (isPortrait) {
+          const scaleX = wh / 800;
+          const scaleY = ww / 600;
+          const scale = Math.min(scaleX, scaleY) * 0.95;
+          container.style.transform = `rotate(90deg) scale(${scale})`;
+      } else {
+          const scaleX = ww / 800;
+          const scaleY = wh / 600;
+          const scale = Math.min(scaleX, scaleY) * 0.95;
+          container.style.transform = `scale(${scale})`;
+      }
+    }
+    window.addEventListener('resize', resizeGame);
+    window.addEventListener('orientationchange', () => setTimeout(resizeGame, 100));
+    document.addEventListener('DOMContentLoaded', resizeGame);
+    resizeGame();
+    // ==========================================
+    // AUDIO ENGINE (Web Audio API)
+    // ==========================================
+    let actx = null;
+    let bgmGain = null;
+    let currentBGM = '';
+    let seqTimeout = null;
+    
+    function initAudio() {
+      if(!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      startBGM('normal');
+    }
+    function playTone(freq, type, duration, vol=0.03) {
+      if(!actx) return;
+      const osc = actx.createOscillator();
+      const gain = actx.createGain();
+      osc.type = type; osc.frequency.setValueAtTime(freq, actx.currentTime);
+      gain.gain.setValueAtTime(vol, actx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + duration);
+      osc.connect(gain); gain.connect(actx.destination);
+      osc.start(); osc.stop(actx.currentTime + duration);
+    }
+    function startBGM(track = 'normal') {
+      if(!actx || currentBGM === track) return;
+      currentBGM = track;
+      if(seqTimeout) { clearTimeout(seqTimeout); seqTimeout = null; }
+      
+      if(!bgmGain) {
+          bgmGain = actx.createGain();
+          bgmGain.gain.value = 0.015;
+          bgmGain.connect(actx.destination);
+      }
+      
+      let seqData = [];
+      if(track === 'normal') {
+          // Metallica vibe
+          seqData = [
+             {f: 82.41, d: 400},  // E2
+             {f: 82.41, d: 200},  // E2
+             {f: 164.81, d: 400}, // E3 
+             {f: 196.00, d: 400}, // G3
+             {f: 185.00, d: 400}, // F#3
+             {f: 0, d: 400}       
+          ];
+      } else if(track === 'boss') {
+          // Sol, Sol 6ta, Do sostenido - Ritmo rápido
+          seqData = [
+             {f: 392.00, d: 150},   // G4 (Sol)
+             {f: 1567.98, d: 150},  // G6 (Sol 6ta)
+             {f: 554.37, d: 250},   // C#5 (Do sostenido)
+             {f: 0, d: 150}         // Rest
+          ];
+      }
+      
+      let nsIdx = 0;
+      function seq() {
+         if(!actx || currentBGM !== track) return;
+         let note = seqData[nsIdx];
+         if(note.f > 0) {
+             let osc = actx.createOscillator();
+             osc.type = track === 'boss' ? 'square' : 'sawtooth';
+             osc.frequency.value = note.f; 
+             osc.connect(bgmGain);
+             osc.start(); osc.stop(actx.currentTime + (note.d/1000) * 0.8);
+         }
+         nsIdx = (nsIdx+1)%seqData.length;
+         seqTimeout = setTimeout(seq, note.d);
+      }
+      seq();
+    }
+    function sfxWalk() { playTone(120, 'square', 0.05, 0.01); }
+    function sfxHit() { 
+      playTone(100, 'sawtooth', 0.2, 0.05); 
+      setTimeout(()=>playTone(80,'sawtooth',0.3, 0.05), 50); 
+      let arena = document.getElementById('battle-arena');
+      if(arena) { arena.style.animation = 'shake 0.4s'; setTimeout(()=>arena.style.animation='', 400); }
+    }
+    function sfxCritical() { playTone(600, 'square', 0.1, 0.02); setTimeout(()=>playTone(800,'square',0.1, 0.02), 100); }
+    function sfxWeak() { playTone(200, 'triangle', 0.2, 0.02); }
+    function sfxCorrect() { playTone(500, 'sine', 0.1, 0.02); setTimeout(()=>playTone(700,'sine',0.2, 0.02), 100); }
+    function sfxWrong() { playTone(150, 'sawtooth', 0.3, 0.05); }
+    function sfxLevelUp() { [400,500,600,800,1000].forEach((f,i) => setTimeout(()=>playTone(f,'square',0.1,0.02), i*80)); }
+
+    // ==========================================
+    // DRAWING: CANVAS PRIMITIVES
+    // ==========================================
+    function drawCuis(ctx, x, y, size) {
+      const w = size; const h = size;
+      ctx.save(); ctx.translate(x, y);
+      
+      // Mochila (Naranja)
+      ctx.fillStyle = "#e67e22";
+      ctx.beginPath(); ctx.roundRect(-w*0.5, -h*0.1, w*0.3, h*0.4, 5); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(w*0.2, -h*0.1, w*0.3, h*0.4, 5); ctx.fill();
+
+      // Orejas
+      ctx.fillStyle = "#7f8c8d"; // Gris oscuro borde
+      ctx.beginPath(); ctx.arc(-w*0.25, -h*0.35, w*0.15, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(w*0.25, -h*0.35, w*0.15, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = "#ffb6c1"; // Rosa centro
+      ctx.beginPath(); ctx.arc(-w*0.25, -h*0.35, w*0.08, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(w*0.25, -h*0.35, w*0.08, 0, Math.PI*2); ctx.fill();
+
+      // Cuerpo (Gris)
+      ctx.fillStyle = "#95a5a6";
+      ctx.beginPath(); ctx.ellipse(0, h*0.1, w*0.4, h*0.45, 0, 0, Math.PI*2); ctx.fill();
+
+      // Panza (Beige claro)
+      ctx.fillStyle = "#ecf0f1";
+      ctx.beginPath(); ctx.ellipse(0, h*0.2, w*0.3, h*0.3, 0, 0, Math.PI*2); ctx.fill();
+
+      // Ojos grandes (Negros con brillo)
+      ctx.fillStyle = "#fff";
+      ctx.beginPath(); ctx.ellipse(-w*0.12, -h*0.1, w*0.12, h*0.16, 0, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(w*0.12, -h*0.1, w*0.12, h*0.16, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = "#111"; // Iris negro
+      ctx.beginPath(); ctx.ellipse(-w*0.1, -h*0.1, w*0.07, h*0.1, 0, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(w*0.1, -h*0.1, w*0.07, h*0.1, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = "#fff"; // Brillo
+      ctx.beginPath(); ctx.arc(-w*0.12, -h*0.13, w*0.02, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(w*0.08, -h*0.13, w*0.02, 0, Math.PI*2); ctx.fill();
+
+      // Nariz roja y redonda
+      ctx.fillStyle = "#e74c3c";
+      ctx.beginPath(); ctx.ellipse(0, 0, w*0.15, h*0.1, 0, 0, Math.PI*2); ctx.fill();
+      
+      // Sonrisa
+      ctx.strokeStyle = "#2c3e50"; ctx.lineWidth = Math.max(2, size/15);
+      ctx.beginPath(); ctx.arc(0, h*0.05, w*0.25, 0.1, Math.PI-0.1, false); ctx.stroke();
+      // Diente
+      ctx.fillStyle = "#fff"; ctx.fillRect(-w*0.05, h*0.28, w*0.1, h*0.08);
+      ctx.strokeRect(-w*0.05, h*0.28, w*0.1, h*0.08);
+
+      // Correas mochila
+      ctx.strokeStyle = "#d35400"; ctx.lineWidth = Math.max(3, size/10);
+      ctx.beginPath(); ctx.moveTo(-w*0.2, h*0.1); ctx.lineTo(-w*0.35, h*0.4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(w*0.2, h*0.1); ctx.lineTo(w*0.35, h*0.4); ctx.stroke();
+      
+      // Guantes azules (manos)
+      ctx.fillStyle = "#3498db";
+      ctx.beginPath(); ctx.arc(-w*0.4, h*0.2, w*0.15, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(w*0.4, h*0.2, w*0.15, 0, Math.PI*2); ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawTero(ctx, x, y, size) {
+      const w = size; const h = size;
+      ctx.save(); ctx.translate(x, y);
+
+      // Patas rojas
+      ctx.strokeStyle = "#e74c3c"; ctx.lineWidth = Math.max(3, size/10);
+      ctx.beginPath(); ctx.moveTo(-w*0.05, h*0.3); ctx.lineTo(-w*0.1, h*0.8); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(w*0.05, h*0.3); ctx.lineTo(w*0.1, h*0.8); ctx.stroke();
+      
+      // Pies 3 dedos
+      ctx.beginPath(); ctx.moveTo(-w*0.1, h*0.8); ctx.lineTo(-w*0.25, h*0.85); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-w*0.1, h*0.8); ctx.lineTo(-w*0.1, h*0.9); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(w*0.1, h*0.8); ctx.lineTo(w*0.25, h*0.85); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(w*0.1, h*0.8); ctx.lineTo(w*0.1, h*0.9); ctx.stroke();
+
+      // Cuerpo Gris oscuro ala
+      ctx.fillStyle = "#2c3e50";
+      ctx.beginPath(); ctx.ellipse(-w*0.15, h*0.1, w*0.3, h*0.25, Math.PI/6, 0, Math.PI*2); ctx.fill();
+      
+      // Pecho / Cabeza (Beige arena)
+      ctx.fillStyle = "#e5cfa8";
+      ctx.beginPath(); ctx.ellipse(0, -h*0.05, w*0.25, h*0.3, 0, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-w*0.05, h*0.2, w*0.2, h*0.15, 0, 0, Math.PI*2); ctx.fill();
+
+      // Parche negro garganta
+      ctx.fillStyle = "#111";
+      ctx.beginPath(); ctx.ellipse(w*0.1, Math.min(h*0.1, size), Math.min(w*0.1, size), Math.min(h*0.15, size), 0, 0, Math.PI*2); ctx.fill();
+
+      // Ojo amarillo enojado
+      ctx.fillStyle = "#f1c40f"; // parpado/ojo fondo
+      ctx.beginPath(); ctx.arc(w*0.1, -h*0.15, w*0.12, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.beginPath(); ctx.arc(w*0.1, -h*0.15, w*0.12, 0, Math.PI); ctx.fill(); // semicirculo abajo
+      ctx.fillStyle = "#111";
+      ctx.beginPath(); ctx.arc(w*0.1, -h*0.15, w*0.04, 0, Math.PI*2); ctx.fill();
+      
+      // Ceja pesada negra
+      ctx.strokeStyle = "#111"; ctx.lineWidth = Math.max(3, size/10); ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(-w*0.05, -h*0.25); ctx.lineTo(w*0.25, -h*0.12); ctx.stroke();
+
+      // Cresta negra rala hacia atras
+      ctx.beginPath(); ctx.moveTo(-w*0.05, -h*0.3); ctx.lineTo(-w*0.4, -h*0.25); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -h*0.32); ctx.lineTo(-w*0.3, -h*0.35); ctx.stroke();
+
+      // Pico largo rojo apuntando ligeramente abajo
+      ctx.fillStyle = "#e74c3c";
+      ctx.beginPath(); ctx.moveTo(w*0.15, -h*0.1); ctx.lineTo(w*0.6, 0); ctx.lineTo(w*0.15, h*0.05); ctx.fill();
+      ctx.strokeStyle = "#111"; ctx.lineWidth = 2; // linea de boca
+      ctx.beginPath(); ctx.moveTo(w*0.15, -h*0.02); ctx.lineTo(w*0.55, 0); ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawEnemyGeneric(ctx, x, y, size, type) {
+       const w = size; const h = size;
+       ctx.save(); ctx.translate(x,y);
+       
+       let hue = ((type.charCodeAt(0) + type.charCodeAt(1)) * 20) % 360;
+       
+       let isQuad = /vaca|burro|puma|lobo|zorro|jabalí|guanaco|yaguareté|oso|toro/i.test(type);
+       let isBird = /chimango|carancho|águila|cóndor|pingüino|paloma|murciélago/i.test(type);
+       
+       if(isQuad) {
+           // Cuadrúpedo mamífero genérico
+           ctx.fillStyle = `hsl(${hue}, 50%, 40%)`;
+           ctx.beginPath(); ctx.ellipse(-w*0.1, h*0.1, w*0.35, h*0.2, 0, 0, Math.PI*2); ctx.fill(); // cuerpo
+           ctx.beginPath(); ctx.ellipse(w*0.2, -h*0.1, w*0.2, h*0.2, 0, 0, Math.PI*2); ctx.fill(); // cabeza
+           
+           // Patas (4)
+           ctx.strokeStyle = `hsl(${hue}, 40%, 30%)`; ctx.lineWidth = w*0.08;
+           ctx.beginPath(); ctx.moveTo(-w*0.3, h*0.2); ctx.lineTo(-w*0.3, h*0.4); ctx.stroke();
+           ctx.beginPath(); ctx.moveTo(-w*0.1, h*0.25); ctx.lineTo(-w*0.1, h*0.4); ctx.stroke();
+           ctx.beginPath(); ctx.moveTo(w*0.1, h*0.2); ctx.lineTo(w*0.1, h*0.4); ctx.stroke();
+           ctx.beginPath(); ctx.moveTo(w*0.3, h*0.25); ctx.lineTo(w*0.3, h*0.4); ctx.stroke();
+
+           // Orejas / Cuernos
+           if(/vaca|toro/i.test(type)) {
+               ctx.fillStyle = "#ecf0f1";
+               ctx.beginPath(); ctx.moveTo(w*0.2, -h*0.25); ctx.lineTo(w*0.1, -h*0.4); ctx.lineTo(w*0.25, -h*0.3); ctx.fill();
+               ctx.beginPath(); ctx.moveTo(w*0.3, -h*0.25); ctx.lineTo(w*0.4, -h*0.4); ctx.lineTo(w*0.35, -h*0.3); ctx.fill();
+           } else {
+               ctx.beginPath(); ctx.ellipse(w*0.1, -h*0.25, w*0.05, h*0.1, -Math.PI/6, 0, Math.PI*2); ctx.fill();
+               ctx.beginPath(); ctx.ellipse(w*0.3, -h*0.25, w*0.05, h*0.1, Math.PI/6, 0, Math.PI*2); ctx.fill();
+           }
+
+           // Ojos
+           ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(w*0.15, -h*0.1, w*0.04, 0, Math.PI*2); ctx.fill();
+           ctx.fillStyle = "#e74c3c"; ctx.beginPath(); ctx.arc(w*0.15, -h*0.1, w*0.02, 0, Math.PI*2); ctx.fill();
+
+           // Hocico
+           ctx.fillStyle = "#333"; ctx.beginPath(); ctx.ellipse(w*0.35, -h*0.05, w*0.08, h*0.08, 0, 0, Math.PI*2); ctx.fill();
+           ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(w*0.3, -h*0.05); ctx.lineTo(w*0.35, h*0.05); ctx.lineTo(w*0.4, -h*0.05); ctx.fill(); 
+       } else if(type === 'Boss Celular') {
+           // Boss Celular Gigante
+           ctx.fillStyle = "#2c3e50"; // marco exterior oscuro
+           ctx.beginPath(); ctx.roundRect(-w*0.4, -h*0.5, w*0.8, h*1.0, 10); ctx.fill();
+           
+           // Antena rota / rayos láser arriba
+           ctx.strokeStyle = "#f1c40f"; ctx.lineWidth = w*0.05;
+           ctx.beginPath(); ctx.moveTo(w*0.2, -h*0.5); ctx.lineTo(w*0.3, -h*0.7); ctx.stroke();
+           ctx.beginPath(); ctx.moveTo(-w*0.2, -h*0.5); ctx.lineTo(-w*0.2, -h*0.65); ctx.stroke();
+           ctx.fillStyle = "#e74c3c"; ctx.beginPath(); ctx.arc(w*0.3, -h*0.7, w*0.05, 0, Math.PI*2); ctx.fill();
+
+           // Pantalla encendida malvada
+           ctx.fillStyle = "#1abc9c"; // cyan radiactivo
+           ctx.fillRect(-w*0.32, -h*0.4, w*0.64, h*0.75);
+
+           // Botón Home inferior (Ojo único rojo?)
+           ctx.fillStyle = "#34495e";
+           ctx.beginPath(); ctx.arc(0, h*0.4, w*0.08, 0, Math.PI*2); ctx.fill();
+
+           // Rostro en la pantalla
+           // Ojos
+           ctx.fillStyle = "#e74c3c";
+           ctx.beginPath(); ctx.ellipse(-w*0.15, -h*0.15, w*0.12, h*0.05, Math.PI/8, 0, Math.PI*2); ctx.fill();
+           ctx.beginPath(); ctx.ellipse(w*0.15, -h*0.15, w*0.12, h*0.05, -Math.PI/8, 0, Math.PI*2); ctx.fill();
+           // Pupilas
+           ctx.fillStyle = "#000";
+           ctx.beginPath(); ctx.arc(-w*0.15, -h*0.15, w*0.04, 0, Math.PI*2); ctx.fill();
+           ctx.beginPath(); ctx.arc(w*0.15, -h*0.15, w*0.04, 0, Math.PI*2); ctx.fill();
+
+           // Ceño muy marcado
+           ctx.strokeStyle = "#c0392b"; ctx.lineWidth = 4;
+           ctx.beginPath(); ctx.moveTo(-w*0.3, -h*0.25); ctx.lineTo(-w*0.05, -h*0.15); ctx.stroke();
+           ctx.beginPath(); ctx.moveTo(w*0.3, -h*0.25); ctx.lineTo(w*0.05, -h*0.15); ctx.stroke();
+
+           // Boca digital de código o sonrisa rota
+           ctx.fillStyle = "#000";
+           ctx.fillRect(-w*0.2, h*0.1, w*0.4, h*0.08);
+           ctx.strokeStyle = "#e74c3c"; ctx.lineWidth = 2;
+           for(let i=-0.15; i<=0.15; i+=0.1) {
+               ctx.beginPath(); ctx.moveTo(w*i, h*0.1); ctx.lineTo(w*i, h*0.18); ctx.stroke();
+           }
+       } else if(isBird) {
+           // Ave 
+           ctx.fillStyle = `hsl(${hue}, 60%, 30%)`;
+           ctx.beginPath(); ctx.ellipse(0, h*0.1, w*0.25, h*0.35, Math.PI/4, 0, Math.PI*2); ctx.fill(); // cuerpo
+           ctx.beginPath(); ctx.arc(w*0.1, -h*0.15, w*0.15, 0, Math.PI*2); ctx.fill(); // cabeza
+           
+           // Alas desplegadas
+           ctx.fillStyle = `hsl(${hue}, 40%, 20%)`;
+           ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-w*0.4, -h*0.3); ctx.lineTo(-w*0.2, h*0.1); ctx.fill();
+           ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(w*0.4, -h*0.3); ctx.lineTo(w*0.2, h*0.1); ctx.fill();
+
+           // Pico corvo
+           ctx.fillStyle = "#f1c40f";
+           ctx.beginPath(); ctx.moveTo(w*0.2, -h*0.15); ctx.lineTo(w*0.4, -h*0.05); ctx.lineTo(w*0.15, -h*0.05); ctx.fill();
+
+           // Ojos
+           ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(w*0.15, -h*0.18, w*0.04, 0, Math.PI*2); ctx.fill();
+           ctx.fillStyle = "#e74c3c"; ctx.beginPath(); ctx.arc(w*0.15, -h*0.18, w*0.02, 0, Math.PI*2); ctx.fill();
+       } else {
+           // Bicho Raro / Insecto 
+           ctx.fillStyle = `hsl(${hue}, 80%, 40%)`;
+           ctx.beginPath(); ctx.ellipse(0, h*0.1, w*0.4, h*0.15, 0, 0, Math.PI*2); ctx.fill();
+           
+           // Multiples patas
+           ctx.strokeStyle = "#111"; ctx.lineWidth = w*0.05;
+           for(let i=-0.3; i<=0.3; i+=0.2) {
+               ctx.beginPath(); ctx.moveTo(w*i, h*0.1); ctx.lineTo(w*(i-0.1), h*0.3); ctx.stroke();
+               ctx.beginPath(); ctx.moveTo(w*i, h*0.1); ctx.lineTo(w*(i+0.1), h*0.3); ctx.stroke();
+           }
+           
+           // Ojos multiples
+           ctx.fillStyle = "#f1c40f";
+           ctx.beginPath(); ctx.arc(w*0.2, h*0.05, w*0.05, 0, Math.PI*2); ctx.fill();
+           ctx.beginPath(); ctx.arc(w*0.3, h*0.05, w*0.05, 0, Math.PI*2); ctx.fill();
+           ctx.beginPath(); ctx.arc(w*0.25, h*0.0, w*0.04, 0, Math.PI*2); ctx.fill();
+
+           // Mandibula
+           ctx.fillStyle = "#fff";
+           ctx.beginPath(); ctx.moveTo(w*0.2, h*0.15); ctx.lineTo(w*0.25, h*0.25); ctx.lineTo(w*0.3, h*0.15); ctx.fill();
+       }
+
+       ctx.restore();
+    }
+
+    // Pre-draw character select previews
+    function renderPreviews() {
+       let ctx1 = document.getElementById('cvs-tute-preview').getContext('2d');
+       drawCuis(ctx1, 50, 50, 80);
+       let ctx2 = document.getElementById('cvs-tero-preview').getContext('2d');
+       drawTero(ctx2, 50, 50, 80);
+    }
+    renderPreviews();
+
+    // ==========================================
+    // DATA & CONFIG
+    // ==========================================
+    const LEVELS = [
+      { name: "Carmen de Areco", enemies: ["Vaca", "Burro"], ops: ["mixedNeg"], colors: { grass: "#7cb342", path: "#8d6e63", tree: "#33691e" } },
+      { name: "Luján", enemies: ["Chimango", "Carancho"], ops: ["mixedNeg"], colors: { grass: "#a1887f", path: "#6d4c41", tree: "#4e342e" } },
+      { name: "San Andrés de Giles", enemies: ["Puma", "Zorro"], ops: ["mixedNeg"], colors: { grass: "#fff59d", path: "#ffe082", tree: "#0288d1" } },
+      { name: "Mercedes", enemies: ["Quirquincho", "Serpiente"], ops: ["mixedNeg"], colors: { grass: "#e0f7fa", path: "#b2ebf2", tree: "#006064" } },
+      { name: "Arrecifes", enemies: ["Jabalí", "Lobo"], ops: ["mixedNeg"], colors: { grass: "#81c784", path: "#aed581", tree: "#1b5e20" } },
+      { name: "Salto", enemies: ["Cóndor", "Águila"], ops: ["mixedNeg"], colors: { grass: "#b0bec5", path: "#78909c", tree: "#37474f" } },
+      { name: "Tres Sargentos", enemies: ["Pingüino Salvaje", "Oso Frío"], ops: ["mixedNeg"], colors: { grass: "#d7ccc8", path: "#a1887f", tree: "#5d4037" } },
+      { name: "Capitán Sarmiento", enemies: ["Escorpión", "Lagarto"], ops: ["mixedNeg"], colors: { grass: "#ce93d8", path: "#ba68c8", tree: "#4a148c" } },
+      { name: "San Antonio de Areco", enemies: ["Murciélago", "Araña Gigante"], ops: ["mixedNeg"], colors: { grass: "#90a4ae", path: "#607d8b", tree: "#263238" } },
+      { name: "Chivilcoy", enemies: ["Guanaco Furioso", "Yaguareté"], ops: ["mixedNeg"], colors: { grass: "#4caf50", path: "#ffeb3b", tree: "#1b5e20" } },
+      { name: "El Núcleo Digital", enemies: ["Boss Celular"], ops: ["mixedNeg"], colors: { grass: "#2c3e50", path: "#34495e", tree: "#95a5a6" } }
+    ];
+
+    const MAP_W = 20, MAP_H = 15, TILE = 40;
+    
+    let GAME = {
+       state: 'START', // START, MAP, BATTLE, SHRINE, GAMEOVER
+       level: 0,
+       map: [], // 0: grass, 1: tree (obstacle), 2: dirt path
+       entities: [], // type: enemy, shrine, exit
+       hero: { x:1, y:1 },
+       keys: {},
+       animFrame: 0,
+       currentEnemy: null,
+       mathContext: '', // 'battle', 'shrine'
+    };
+
+    let PLAYER = {
+       type: 'tute', name: 'Tute',
+       vidas: 3,
+       mental: 1, physical: 1, emotional: 1
+    };
+
+    const cvs = document.getElementById('gameCanvas');
+    const ctx = cvs.getContext('2d');
+
+    // ==========================================
+    // LEVEL GENERATOR
+    // ==========================================
+    function loadLevel(idx) {
+       GAME.level = idx;
+       if(idx >= LEVELS.length) { gameWin(); return; }
+       
+       if(idx === 10) startBGM('boss');
+       else startBGM('normal');
+       
+       let ldata = LEVELS[idx];
+       document.getElementById('hud-loc-name').innerText = ldata.name;
+       document.getElementById('hud-level').innerText = `Nivel ${idx+1}`;
+       
+       // Gen maze map garantizado conectado
+       GAME.map = Array(MAP_H).fill(0).map(() => Array(MAP_W).fill(1));
+       let cx = 1, cy = 1;
+       GAME.map[cy][cx] = 2;
+       GAME.validPathTiles = [{x:cx, y:cy}]; // registro exacto de todo el piso
+       let carved = [[cx,cy]];
+       
+       for(let steps=0; steps<2000; steps++) {
+           let dirs = [[0,-1],[0,1],[-1,0],[1,0]];
+           let d = dirs[Math.floor(Math.random()*4)];
+           let nx = cx + d[0], ny = cy + d[1];
+           if(nx>0 && nx<MAP_W-1 && ny>0 && ny<MAP_H-1) {
+               cx = nx; cy = ny;
+               if(GAME.map[cy][cx] === 1) {
+                   GAME.map[cy][cx] = 2;
+                   GAME.validPathTiles.push({x:cx, y:cy});
+               }
+               if(Math.random() < 0.2) carved.push([cx,cy]);
+           } else if(carved.length > 0) {
+               let b = carved[Math.floor(Math.random()*carved.length)];
+               cx = b[0]; cy = b[1];
+           }
+       }
+
+       // Eliminar algunos árboles al azar para asegurar que no haya bloqueos por pasillos estrechos
+       for(let y=1; y<MAP_H-1; y++) {
+           for(let x=1; x<MAP_W-1; x++) {
+               if(GAME.map[y][x] === 1 && Math.random() < 0.3) {
+                   GAME.map[y][x] = 2;
+                   GAME.validPathTiles.push({x:x, y:y});
+               }
+           }
+       }
+
+       GAME.hero = { x:1, y:1 };
+       GAME.map[1][1] = 2; // safe spawn
+       GAME.entities = [];
+
+       if (idx === 10) {
+           // Arena forzada para el jefe final
+           for(let y=0; y<MAP_H; y++) {
+               for(let x=0; x<MAP_W; x++) {
+                   GAME.map[y][x] = 1;
+               }
+           }
+           // Unico camino frente a frente
+           GAME.map[7][7] = 2;
+           GAME.map[7][8] = 2;
+           GAME.validPathTiles = [{x:7, y:7}, {x:8, y:7}];
+           GAME.hero = { x: 7, y: 7 };
+           
+           GAME.entities.push({ 
+             type: 'enemy', x: 8, y: 7, name: "Boss Celular", hp: 3, maxHp: 3
+           });
+       } else {
+           for(let i=0; i<4 + Math.floor(idx/2); i++) {
+             let p = getFreePos();
+             let enName = ldata.enemies[Math.floor(Math.random()*ldata.enemies.length)];
+             GAME.entities.push({ 
+               type: 'enemy', x: p.x, y: p.y, name: enName
+             });
+           }
+           // Shrine
+           let sp = getFreePos();
+           GAME.entities.push({ type: 'shrine', x: sp.x, y: sp.y, active: true });
+           // Exit Next Level
+           let ep = getFreePos();
+           GAME.entities.push({ type: 'exit', x: ep.x, y: ep.y, active: false });
+       }
+
+       updateHUD();
+       GAME.state = 'MAP';
+    }
+
+    function getFreePos() {
+       let attempts = 0;
+       while(attempts < 1000) {
+         let p = GAME.validPathTiles[Math.floor(Math.random()*GAME.validPathTiles.length)];
+         if(!p || (p.x === 1 && p.y === 1)) { attempts++; continue; } // safe spawn hero avoid
+         if(!GAME.entities.some(e=>e.x===p.x && e.y===p.y)) {
+           return {x:p.x, y:p.y};
+         }
+         attempts++;
+       }
+       // Fallback just in case
+       return {x:1, y:1};
+    }
+
+    // ==========================================
+    // INPUT & MOVEMENT
+    // ==========================================
+    window.addEventListener('keydown', e => { GAME.keys[e.key] = true; handleMapInput(e.key); });
+    window.addEventListener('keyup', e => { GAME.keys[e.key] = false; });
+
+    function handleMapInput(key) {
+      if(GAME.state !== 'MAP') return;
+      let dx = 0, dy = 0;
+      if(key==='ArrowUp') dy=-1; if(key==='ArrowDown') dy=1;
+      if(key==='ArrowLeft') dx=-1; if(key==='ArrowRight') dx=1;
+      
+      if(dx!==0 || dy!==0) {
+        let nx = GAME.hero.x + dx; let ny = GAME.hero.y + dy;
+        // Collision with map
+        if(nx>=0 && ny>=0 && nx<MAP_W && ny<MAP_H && GAME.map[ny][nx] !== 1) {
+          
+          let entIdx = GAME.entities.findIndex(e => e.x===nx && e.y===ny);
+          let canPass = false;
+          if(entIdx !== -1) {
+             let entity = GAME.entities[entIdx];
+             interactEntity(entity, entIdx);
+             if ((entity.type === 'shrine' && !entity.active) || (entity.type === 'exit' && !entity.active)) {
+                 canPass = true;
+             }
+          }
+          if(entIdx === -1 || canPass) {
+             GAME.hero.x = nx; GAME.hero.y = ny;
+             sfxWalk();
+             checkEnemiesPatrol(); // Enemies move when player moves? Yes, turn based map.
+          }
+        }
+      }
+    }
+
+    // ENEMY PATROL AI
+    function checkEnemiesPatrol() {
+       GAME.entities.forEach((en, idx) => {
+          if(en.type === 'enemy') {
+             // 50% chance to move
+             if(Math.random() < 0.5) return;
+             
+             let dirs = [{x:0,y:1},{x:0,y:-1},{x:1,y:0},{x:-1,y:0}];
+             let d = dirs[Math.floor(Math.random()*4)];
+             let ex = en.x + d.x, ey = en.y + d.y;
+             
+             // Check collisions for enemy
+             if(GAME.map[ey][ex] !== 1 && !GAME.entities.some((oe,i)=>i!==idx && oe.x===ex && oe.y===ey)) {
+                // Check if it hits player
+                if(ex === GAME.hero.x && ey === GAME.hero.y) {
+                    interactEntity(en, idx); // initiates battle
+                } else {
+                    en.x = ex; en.y = ey;
+                }
+             }
+          }
+       });
+    }
+
+    function interactEntity(e, idx) {
+       if(e.type === 'enemy') {
+          GAME.currentEnemy = e;
+          GAME.currentEntityIdx = idx;
+          startBattle();
+       } else if(e.type === 'shrine') {
+          if(!e.active) return;
+          GAME.currentEntityIdx = idx;
+          startShrine();
+       } else if(e.type === 'exit') {
+          if(e.active) loadLevel(GAME.level + 1);
+       }
+    }
+
+    // ==========================================
+    // UI MANAGEMENT
+    // ==========================================
+    function showOverlay(id) {
+       ['start-screen','battle-screen','shrine-screen','gameover-screen'].forEach(s => {
+          document.getElementById(s).style.display = 'none';
+       });
+       if(id) document.getElementById(id).style.display = 'flex';
+       
+       // Mostrar D-Pad táctil solo en el mapa interactivo si existe soporte Touch
+       let dpad = document.getElementById('dpad');
+       if(!id && ('ontouchstart' in window || navigator.maxTouchPoints > 0)) {
+           dpad.style.display = 'block';
+       } else {
+           dpad.style.display = 'none';
+       }
+    }
+
+    function updateHUD() {
+       let hearts = "";
+       for(let i=0; i<PLAYER.vidas; i++) hearts += "❤️";
+       for(let i=PLAYER.vidas; i<3; i++) hearts += "🤍";
+       document.getElementById('hud-vidas-txt').innerText = hearts;
+       
+       document.getElementById('hud-pow-men').innerText = PLAYER.mental;
+       document.getElementById('hud-pow-phy').innerText = PLAYER.physical;
+       document.getElementById('hud-pow-emo').innerText = PLAYER.emotional;
+    }
+
+    // ==========================================
+    // COMBAT SYSTEM
+    // ==========================================
+    function startBattle() {
+       GAME.state = 'BATTLE';
+       showOverlay('battle-screen');
+       
+       let e = GAME.currentEnemy;
+       document.getElementById('battle-pname').innerText = PLAYER.name;
+       document.getElementById('battle-ename').innerText = e.name;
+       
+       if (e.name === 'Boss Celular') {
+           document.getElementById('boss-hp-container').style.display = 'block';
+           document.getElementById('boss-hp-txt').innerText = `${e.hp}/${e.maxHp}`;
+       } else {
+           document.getElementById('boss-hp-container').style.display = 'none';
+       }
+
+       // Draw large sprites
+       let pCtx = document.getElementById('cvs-battle-player').getContext('2d');
+       pCtx.clearRect(0,0,150,150);
+       if(PLAYER.type==='tute') drawCuis(pCtx, 75,75,100); else drawTero(pCtx, 75,75,100);
+       
+       let eCtx = document.getElementById('cvs-battle-enemy').getContext('2d');
+       eCtx.clearRect(0,0,150,150);
+       drawEnemyGeneric(eCtx, 75,75,100, e.name);
+
+       document.getElementById('battle-main-pane').style.display = 'flex';
+       document.getElementById('battle-actions').style.display = 'flex';
+       document.getElementById('battle-actions').innerHTML = `<button class="battle-btn" style="background:#e74c3c;" onclick="startBattleMath()">Atacar (Math⚡)</button>`;
+       document.getElementById('math-pane').style.display = 'none';
+       logBattle(`Un salvaje ${e.name} te intercepta. ¡Prepárate!`, true);
+       updateHUD();
+    }
+
+    function logBattle(t, clear=false) {
+       let b = document.getElementById('battle-log');
+       if(clear) b.innerHTML = '';
+       b.innerHTML += `<div>> ${t}</div>`;
+       b.scrollTop = b.scrollHeight;
+    }
+
+    function startBattleMath() {
+       GAME.mathContext = 'battle';
+       buildMathPrompt();
+    }
+
+    function buildMathPrompt() {
+       document.getElementById('battle-main-pane').style.display = 'none';
+       
+       let opsList = ['+','-','*','/'];
+       let op = opsList[Math.floor(Math.random()*opsList.length)];
+       
+       let lvlMult = 1 + GAME.level * 0.4;
+       if (GAME.mathContext === 'battle' && GAME.currentEnemy && GAME.currentEnemy.name === 'Boss Celular') {
+           lvlMult *= 1.5; // Jefe hace la partida mas dificil
+       }
+       let diff = Math.floor(PLAYER.mental * lvlMult);
+       let n1, n2, ans, str;
+       
+       const getInt = (max) => {
+           let v = Math.floor(Math.random() * max) + 1;
+           return Math.random() < 0.5 ? v : -v;
+       };
+
+       switch(op) {
+         case '+':
+           n1 = getInt(10 * diff); n2 = getInt(10 * diff);
+           ans = n1 + n2; str = `${n1} + ${n2<0?'('+n2+')':n2}`;
+           break;
+         case '-':
+           n1 = getInt(15 * diff); n2 = getInt(15 * diff);
+           ans = n1 - n2; str = `${n1} - ${n2<0?'('+n2+')':n2}`;
+           break;
+         case '*':
+           n1 = getInt(3 + diff); n2 = getInt(3 + diff);
+           ans = n1 * n2; str = `${n1} × ${n2<0?'('+n2+')':n2}`;
+           break;
+         case '/':
+           n2 = getInt(3 + diff); ans = getInt(5 + diff);
+           if(n2 === 0) n2 = 1;
+           n1 = n2 * ans; str = `${n1} ÷ ${n2<0?'('+n2+')':n2}`;
+           break;
+       }
+
+       // Generate Options
+       let opts = [ans];
+       while(opts.length < 3) {
+         let f = ans + getInt(5 + GAME.level * 2);
+         if(f !== ans && !opts.includes(f)) opts.push(f);
+       }
+       opts.sort(()=>Math.random() - 0.5);
+
+       if(GAME.mathContext === 'battle') {
+          document.getElementById('math-pane').style.display = 'flex';
+          document.getElementById('math-question').innerText = str + " = ?";
+          let h = '';
+          opts.forEach(o => {
+            h += `<button class="btn" style="background:#8e44ad;" onclick="answerMath(${o}, ${ans})">${o}</button>`;
+          });
+          document.getElementById('math-options').innerHTML = h;
+       } else if(GAME.mathContext === 'shrine') {
+          document.getElementById('shrine-math-pane').style.display = 'block';
+          document.getElementById('shrine-q').innerText = str + " = ?";
+          let h = '';
+          opts.forEach(o => {
+            h += `<button class="btn" style="background:#8e44ad;" onclick="answerMath(${o}, ${ans})">${o}</button>`;
+          });
+          document.getElementById('shrine-opts').innerHTML = h;
+       }
+    }
+
+    window.answerMath = function(sel, corr) {
+       if(GAME.mathContext === 'battle') {
+          if(sel === corr) {
+             sfxCorrect();
+             
+             let isBoss = GAME.currentEnemy.name === 'Boss Celular';
+             if (isBoss) {
+                 GAME.currentEnemy.hp--;
+                 document.getElementById('boss-hp-txt').innerText = `${GAME.currentEnemy.hp}/${GAME.currentEnemy.maxHp}`;
+                 if (GAME.currentEnemy.hp > 0) {
+                     document.getElementById('math-pane').style.display = 'none';
+                     document.getElementById('battle-main-pane').style.display = 'flex';
+                     document.getElementById('battle-actions').style.display = 'none';
+                     logBattle(`¡Impacto! Has debilitado al Boss. Resistencia restante: ${GAME.currentEnemy.hp}`, true);
+                     setTimeout(() => {
+                         startBattleMath(); 
+                     }, 1500);
+                     return;
+                 }
+             }
+
+             document.getElementById('math-pane').style.display = 'none';
+             document.getElementById('battle-main-pane').style.display = 'flex';
+             document.getElementById('battle-actions').style.display = 'none';
+             
+             logBattle(isBoss ? "¡HAS DESTRUIDO AL NÚCLEO DIGITAL!" : "¡Respuesta correcta! Enemigo destruido.", true);
+             
+             setTimeout(() => {
+                sfxLevelUp();
+                GAME.entities.splice(GAME.currentEntityIdx, 1);
+                if (isBoss) {
+                   gameWin();
+                } else {
+                   showOverlay(null); GAME.state = 'MAP';
+                }
+             }, 1500);
+          } else {
+             sfxHit();
+             PLAYER.vidas--;
+             updateHUD();
+             document.getElementById('math-pane').style.display = 'none';
+             document.getElementById('battle-main-pane').style.display = 'flex';
+             document.getElementById('battle-actions').style.display = 'flex';
+             
+             if(PLAYER.vidas <= 0) {
+                logBattle("¡Respuesta incorrecta! Te quedaste sin vidas.", true);
+                document.getElementById('battle-actions').style.display = 'none';
+                setTimeout(() => {
+                   showOverlay('gameover-screen');
+                   document.getElementById('end-title').innerText = "GAME OVER";
+                   document.getElementById('end-title').style.color = "#e74c3c";
+                   document.getElementById('gameover-desc').innerText = "Has fallado la pregunta y te quedaste sin vidas. Sigue practicando.";
+                   sfxWrong();
+                }, 1500);
+             } else {
+                logBattle(`¡Incorrecto! Pierdes 1 vida. Te quedan ${PLAYER.vidas}.`, true);
+                document.getElementById('battle-actions').innerHTML = `<button class="battle-btn" style="background:#e74c3c;" onclick="startBattleMath()">Reintentar</button>`;
+             }
+          }
+       } else if (GAME.mathContext === 'shrine') {
+          if(sel === corr) {
+             sfxCorrect();
+             document.getElementById('shrine-math-pane').style.display = 'none';
+             document.getElementById('shrine-reward-pane').style.display = 'block';
+             
+             // Activate exit door
+             let exit = GAME.entities.find(e => e.type === 'exit');
+             if(exit) exit.active = true;
+             GAME.entities[GAME.currentEntityIdx].active = false;
+          } else {
+             sfxWrong();
+             alert("Respuesta incorrecta. Medita y vuelve a intentarlo luego.");
+             showOverlay(null); GAME.state = 'MAP';
+          }
+       }
+    }
+
+    // ==========================================
+    // SHRINE SYSTEM
+    // ==========================================
+    function startShrine() {
+       GAME.state = 'SHRINE';
+       showOverlay('shrine-screen');
+       document.getElementById('shrine-reward-pane').style.display = 'none';
+       GAME.mathContext = 'shrine';
+       buildMathPrompt();
+    }
+
+    window.upgradePower = function(pow) {
+       PLAYER[pow]++;
+       PLAYER.vidas = 3;
+       updateHUD();
+       sfxLevelUp();
+       showOverlay(null); GAME.state = 'MAP';
+    }
+
+    // ==========================================
+    // GAME LOOP & RENDER
+    // ==========================================
+    window.startGame = function(char) {
+       initAudio();
+       PLAYER.type = char;
+       PLAYER.vidas = 3;
+       PLAYER.mental = 1; PLAYER.physical = 1; PLAYER.emotional = 1;
+       if(char==='tute') { PLAYER.name="Tute"; PLAYER.mental=2; }
+       else { PLAYER.name="Terolero"; PLAYER.physical=2; }
+       
+       showOverlay(null);
+       document.getElementById('hud').style.display = 'flex';
+       loadLevel(0);
+       
+       // Global touch protection when game is running
+       document.addEventListener('touchmove', function(e) {
+            // Prevent scrolling entirely if the canvas/dpad is being used
+            if(GAME.state !== 'START' && GAME.state !== 'GAMEOVER') {
+                if (e.target.tagName !== 'BUTTON') { 
+                    e.preventDefault(); 
+                }
+            }
+       }, { passive: false });
+       
+       requestAnimationFrame(gameLoop);
+    }
+
+    function gameWin() {
+       showOverlay('gameover-screen');
+       document.getElementById('end-title').innerText = "¡AVENTURA COMPLETADA!";
+       document.getElementById('end-title').style.color = "#f1c40f";
+       document.getElementById('gameover-desc').innerText = `Has recorrido todas las locaciones, derrotando a la ignorancia y usando tus tres poderes (Men:${PLAYER.mental}, Fis:${PLAYER.physical}, Emo:${PLAYER.emotional}). ¡Felicidades!`;
+       sfxLevelUp();
+       setTimeout(sfxLevelUp, 500);
+       GAME.state = 'GAMEOVER';
+    }
+
+    function gameLoop() {
+       requestAnimationFrame(gameLoop);
+       GAME.animFrame++;
+       
+       if(GAME.state === 'MAP') {
+          drawMap();
+       }
+    }
+
+    function drawMap() {
+       let lData = LEVELS[GAME.level];
+       if(!lData) return;
+       const colors = lData.colors;
+
+       // Draw Ground/Path based on tiles
+       for(let y=0; y<MAP_H; y++) {
+          for(let x=0; x<MAP_W; x++) {
+             ctx.fillStyle = GAME.map[y][x] === 2 ? colors.path : colors.grass;
+             ctx.fillRect(x*TILE, y*TILE, TILE, TILE);
+          }
+       }
+
+       // Draw Trees (Obstacles: GAME.map == 1)
+       for(let y=0; y<MAP_H; y++) {
+          for(let x=0; x<MAP_W; x++) {
+             if(GAME.map[y][x] === 1) {
+                // Shadow
+                ctx.fillStyle = "rgba(0,0,0,0.3)";
+                ctx.beginPath(); ctx.ellipse(x*TILE+TILE/2, y*TILE+TILE, TILE/2, TILE/6, 0, 0, Math.PI*2); ctx.fill();
+                // Trunk
+                ctx.fillStyle = "#5D4037"; // Brown
+                ctx.fillRect(x*TILE+TILE*0.35, y*TILE+TILE*0.5, TILE*0.3, TILE*0.5);
+                // Leaves (circles)
+                ctx.fillStyle = colors.tree;
+                ctx.beginPath(); ctx.arc(x*TILE+TILE/2, y*TILE+TILE*0.4, TILE*0.4, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(x*TILE+TILE*0.3, y*TILE+TILE*0.6, TILE*0.3, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(x*TILE+TILE*0.7, y*TILE+TILE*0.6, TILE*0.3, 0, Math.PI*2); ctx.fill();
+             }
+          }
+       }
+
+       // Draw Entities
+       GAME.entities.forEach(en => {
+          let cx = en.x * TILE + TILE/2;
+          let cy = en.y * TILE + TILE/2;
+          
+          if(en.type === 'enemy') {
+             // Enemy pulse animation
+             let bob = Math.sin(GAME.animFrame*0.1 + en.x)*4;
+             drawEnemyGeneric(ctx, cx, cy + bob, TILE*0.8, en.name);
+          } 
+          else if(en.type === 'shrine') {
+             // Glowing pedestal
+             ctx.fillStyle = en.active ? `rgba(241, 196, 15, ${0.5 + Math.sin(GAME.animFrame*0.05)*0.3})` : "rgba(100,100,100,0.5)";
+             ctx.beginPath(); ctx.arc(cx, cy, TILE*0.6, 0, Math.PI*2); ctx.fill();
+             
+             ctx.fillStyle = en.active ? "#f1c40f" : "#7f8c8d";
+             ctx.fillRect(cx-TILE*0.25, cy-TILE*0.25, TILE*0.5, TILE*0.4);
+             ctx.fillStyle = "#fff";
+             ctx.font = "bold 16px Arial"; ctx.textAlign="center"; ctx.textBaseline="middle";
+             ctx.fillText("?", cx, cy-TILE*0.05);
+
+             if(en.active) {
+                // sparkles
+                for(let i=0; i<3; i++) {
+                   let a = (GAME.animFrame*0.05 + i*2) % (Math.PI*2);
+                   ctx.fillStyle = "#fff";
+                   ctx.beginPath(); ctx.arc(cx + Math.cos(a)*TILE*0.5, cy + Math.sin(a)*TILE*0.5 - 10, 2, 0, Math.PI*2); ctx.fill();
+                }
+             }
+          }
+          else if(en.type === 'exit') {
+             // Door / stairs
+             if(en.active) {
+                ctx.fillStyle = "#8e44ad"; // purple magical portal
+                ctx.beginPath(); ctx.ellipse(cx, cy, TILE*0.4, TILE*0.2, 0, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = "#fff";
+                ctx.beginPath(); ctx.ellipse(cx, cy - Math.sin(GAME.animFrame*0.1)*3, TILE*0.2, TILE*0.1, 0, 0, Math.PI*2); ctx.fill();
+             } else {
+                ctx.fillStyle = "#333";
+                ctx.fillRect(cx-TILE*0.3, cy-TILE*0.1, TILE*0.6, TILE*0.2); // closed block
+             }
+          }
+       });
+
+       // Draw Hero
+       let hx = GAME.hero.x * TILE + TILE/2;
+       let hy = GAME.hero.y * TILE + TILE/2;
+       let bob = GAME.keys['ArrowUp']||GAME.keys['ArrowDown']||GAME.keys['ArrowLeft']||GAME.keys['ArrowRight'] ? Math.sin(GAME.animFrame*0.3)*3 : 0;
+       
+       // Shadow
+       ctx.fillStyle = "rgba(0,0,0,0.4)";
+       ctx.beginPath(); ctx.ellipse(hx, hy+TILE*0.4, TILE*0.3, TILE*0.15, 0, 0, Math.PI*2); ctx.fill();
+       
+       if(PLAYER.type === 'tute') drawCuis(ctx, hx, hy + bob - TILE*0.1, TILE*0.8);
+       else drawTero(ctx, hx, hy + bob - TILE*0.1, TILE*0.8);
+    }
+  </script>
+</body>
+</html>
